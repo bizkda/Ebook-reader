@@ -115,6 +115,17 @@ export function useLibraryViewModel() {
     );
   }, [books, query]);
 
+  async function searchBooks(query: string) {
+    const res = await fetch(`https://gutendex.com/books?search=${encodeURIComponent(query)}`);
+    const data = await res.json();
+    return data.results.map((b: any) => ({
+      id: b.id,
+      title: b.title,
+      author: b.authors[0]?.name,
+      epub: b.formats["application/epub+zip"],
+      cover: b.formats["image/jpeg"],
+    }));
+  }
   return {
     books,
     visibleBooks,
@@ -131,5 +142,6 @@ export function useLibraryViewModel() {
     dismissUpdate,
     openBook,
     closeBook,
+    searchBooks,
   };
 }
