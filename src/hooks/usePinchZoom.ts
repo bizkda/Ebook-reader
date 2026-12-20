@@ -1,23 +1,15 @@
-import { useEffect, useRef, RefObject } from 'react';
+import { watch, onBeforeUnmount, type Ref } from 'vue';
 
 export function usePinchZoom(
-  ref: RefObject<HTMLElement | null>,
-  zoom: number,
+  elRef: Ref<HTMLElement | null>,
+  getZoom: () => number,
   setZoom: (z: number) => void,
   min: number,
   max: number,
-){
-  // keep the latest zoom in a ref so the listeners never use a stale value
+) {
+  let cleanup: (() => void) | null = null;
 
-    const zoomRef = useRef(zoom);
-    zoomRef.current = zoom;
-    const setZoomRef = useRef(setZoom);
-    setZoomRef.current = setZoom;
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
+  const attach = (el: HTMLElement) => {
     let startDist = 0;
     let startZoom = 1;
     let raf = 0;
@@ -29,7 +21,7 @@ export function usePinchZoom(
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
         startDist = dist(e.touches);
-        startZoom = zoomRef.current;
+        startZoom = getZoom();
       }
     };
 
@@ -49,7 +41,7 @@ export function usePinchZoom(
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      setZoom(clamp(zoomRef.current * Math.exp(-e.deltaY * 0.01)));
+      setZoom(clamp(getZoom() * Math.exp(-e.deltaY * 0.01)));
     };
 
     el.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -66,5 +58,21 @@ export function usePinchZoom(
       el.removeEventListener('touchcancel', onTouchEnd);
       el.removeEventListener('wheel', onWheel);
     };
-  }, [ref, setZoom, min, max]);
+  };
+
+  const detach = () => {
+    cleanup?.();
+    cleanup = null;
+  };
+
+  watch(
+    elRef,
+    (el) => {
+      detach();
+      if (el) cleanup = attach(el);
+    },
+    { immediate: true, flush: 'post' },
+  );
+
+  onBeforeUnmount(detach);
 }

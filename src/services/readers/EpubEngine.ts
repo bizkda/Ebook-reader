@@ -11,7 +11,11 @@ export class EpubEngine implements ReaderEngine {
 
   async load(filePath: string, container: HTMLElement) {
     const bytes = await readFile(filePath);
-    this.book = ePub(bytes.buffer);
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ) as ArrayBuffer;
+    this.book = ePub(buffer);
     this.rendition = this.book.renderTo(container, {
       width: '100%',
       height: '100%',

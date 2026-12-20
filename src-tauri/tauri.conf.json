@@ -18,7 +18,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:",
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob: https://www.gutenberg.org",
       "assetProtocol": {
         "enable": true,
         "scope": ["$APPDATA/covers/**"]

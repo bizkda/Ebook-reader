@@ -2,8 +2,13 @@
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
   "description": "Capability for the main window on mobile",
-  "windows": ["main"],
-  "platforms": ["android", "iOS"],
+  "windows": [
+    "main"
+  ],
+  "platforms": [
+    "android",
+    "iOS"
+  ],
   "permissions": [
     "core:default",
     "opener:default",
@@ -14,12 +19,24 @@
     "fs:allow-app-write",
     "fs:allow-app-write-recursive",
     "fs:allow-copy-file",
-     {
+    {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://api.github.com/*" },
-        { "url": "https://github.com/*" },
-        { "url": "https://*.githubusercontent.com/*" }
+        {
+          "url": "https://api.github.com/*"
+        },
+        {
+          "url": "https://github.com/*"
+        },
+        {
+          "url": "https://*.githubusercontent.com/*"
+        },
+        {
+          "url": "https://gutendex.com/*"
+        },
+        {
+          "url": "https://www.gutenberg.org/*"
+        }
       ]
     }
   ]

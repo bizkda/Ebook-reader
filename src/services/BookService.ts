@@ -35,6 +35,38 @@ export async function importAndAddBook(): Promise<Book | null> {
   });
 }
 
+export interface CatalogEntry {
+  id: number;
+  title: string;
+  author: string | null;
+  epub?: string;
+}
+
+export function catalogBookFileName(id: number): string {
+  return `gutenberg-${id}.epub`;
+}
+
+/** Downloads a catalog EPUB, saves it locally, and adds it to the library. */
+export async function downloadAndAddBook(entry: CatalogEntry): Promise<Book> {
+  if (!entry.epub) throw new Error('No EPUB available for this book');
+
+  const destPath = await invoke<string>('download_catalog_book', {
+    url: entry.epub,
+    fileName: catalogBookFileName(entry.id),
+  });
+
+  return await invoke<Book>('add_book', {
+    new: {
+      title: entry.title,
+      author: entry.author,
+      file_path: destPath,
+      cover_path: null,
+      format: 'epub',
+      total_pages: null,
+    },
+  });
+}
+
 export async function getAllBooks(): Promise<Book[]> {
   return await invoke<Book[]>('list_books');
 }

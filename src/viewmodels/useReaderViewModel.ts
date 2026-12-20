@@ -1,109 +1,142 @@
 // src/viewmodels/useReaderViewModel.ts
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { ref, computed, reactive, watch, onBeforeUnmount, type Ref } from 'vue';
 import { PdfEngine } from '../services/readers/PdfEngine';
 import { EpubEngine } from '../services/readers/EpubEngine';
 import { ReaderEngine, ReaderLocation } from '../types/reader';
 import { Book } from '../services/BookService';
 import { getProgress, updateProgress } from '../services/ProgressService';
 
-export function useReaderViewModel(book: Book) {
-const engineRef = useRef<ReaderEngine | null>(null);
-  const [container, setContainer] = useState<HTMLElement | null>(null);
-  const [location, setLocation] = useState<ReaderLocation | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [contentClickTick, setContentClickTick] = useState(0);
-  useEffect(() => {
-  if (!container) return;
-  const node = container; // freshly typed as HTMLElement, not narrowed-and-forgettable
-  let cancelled = false;
+export function useReaderViewModel(
+  book: Book,
+  container: Ref<HTMLElement | null>,
+) {
+  let engine: ReaderEngine | null = null;
+  let runId = 0;
 
-  
+  const location = ref<ReaderLocation | null>(null);
+  const loading = ref(true);
+  const error = ref<string | null>(null);
+  const contentClickTick = ref(0);
+  const zoom = ref(0.8);
+  const darkMode = ref(false);
+  const temperature = ref(0);
 
-    async function init() {
-    const engine: ReaderEngine = book.format === 'pdf' ? new PdfEngine() : new EpubEngine();
-    const saved = await getProgress(book.id);
-    if (cancelled) return;
+  async function init(node: HTMLElement, id: number) {
+    const nextEngine: ReaderEngine =
+      book.format === 'pdf' ? new PdfEngine() : new EpubEngine();
+    error.value = null;
 
-    await engine.load(book.file_path, node);
-    if (cancelled) {
-      await engine.destroy();
-      return;
+    try {
+      const saved = await getProgress(book.id);
+      if (id !== runId) return;
+
+      await nextEngine.load(book.file_path, node);
+      if (id !== runId) {
+        await nextEngine.destroy();
+        return;
+      }
+
+      engine = nextEngine;
+      nextEngine.onContentClick?.(() => {
+        contentClickTick.value += 1;
+      });
+      if (saved) {
+        await nextEngine.goToLocation({
+          page: saved.current_page,
+          cfi: saved.current_cfi ?? undefined,
+        });
+        if (id !== runId) return;
+      }
+
+      nextEngine.onLocationChange((loc) => {
+        location.value = loc;
+        updateProgress({
+          book_id: book.id,
+          current_page: loc.page,
+          current_cfi: loc.cfi ?? null,
+          percentage: loc.percentage,
+        }).catch((err) => console.error('Failed to save progress', err));
+      });
+
+      loading.value = false;
+    } catch (err) {
+      if (id !== runId) return;
+      console.error('[reader] failed to open book', err);
+      error.value = err instanceof Error ? err.message : String(err);
+      loading.value = false;
+      void nextEngine.destroy();
     }
-    engineRef.current = engine;
-    engine.onContentClick?.(() => setContentClickTick((t) => t + 1));
-    if (saved) {
-      await engine.goToLocation({ page: saved.current_page, cfi: saved.current_cfi ?? undefined });
-      if (cancelled) return;
-    }
+  }
 
-    engine.onLocationChange((loc) => {
-      setLocation(loc);
-      updateProgress({
-        book_id: book.id,
-        current_page: loc.page,
-        current_cfi: loc.cfi ?? null,
-        percentage: loc.percentage,
-      }).catch((err) => console.error('Failed to save progress', err));
+  watch(
+    container,
+    (node) => {
+      runId += 1;
+      const id = runId;
+      if (engine) {
+        void engine.destroy();
+        engine = null;
+      }
+      location.value = null;
+      loading.value = true;
+      if (node) void init(node, id);
+    },
+    { immediate: true, flush: 'post' },
+  );
+
+  onBeforeUnmount(() => {
+    runId += 1;
+    void engine?.destroy();
+    engine = null;
+  });
+
+  const setZoom = (scale: number) => {
+    void engine?.setZoom(scale);
+    zoom.value = scale;
+  };
+
+  const nextPage = () => {
+    void engine?.nextPage();
+  };
+
+  const prevPage = () => {
+    void engine?.prevPage();
+  };
+
+  const setDarkMode = (enabled: boolean) => {
+    void engine?.setDarkMode(enabled);
+    darkMode.value = enabled;
+  };
+
+  const setTemperature = (value: number) => {
+    temperature.value = value;
+  };
+
+  const goToBookmark = (target: { page?: number | null; cfi?: string | null }) =>
+    engine?.goToLocation({
+      page: target.page ?? undefined,
+      cfi: target.cfi ?? undefined,
     });
 
-    setLoading(false);
-  }
-
-  setLoading(true);
-  init();
-
-  return () => {
-    cancelled = true;
-    engineRef.current?.destroy();
-    engineRef.current = null;
-  };
-}, [book.id, container]);
-
-  const attachContainer = useCallback((el: HTMLElement | null) => {
-    setContainer(el);
-  }, []);
-
-  const [zoom, setZoomState] = useState(0.8);
-
-  const setZoom = useCallback((scale: number) => {
-  const engine = engineRef.current;
-  if (engine instanceof PdfEngine) {
-    engine.setZoom(scale);
-    setZoomState(scale);
-  } else if (engine instanceof EpubEngine) {
-    engine.setZoom(scale);
-    setZoomState(scale);
-  }
-}, []);
-
-  const nextPage = useCallback(() => {
-    void engineRef.current?.nextPage();
-  }, []);
-
-  const prevPage = useCallback(() => {
-    void engineRef.current?.prevPage();
-  }, []);
-  const [darkMode, setDarkModeState] = useState(false);
-  const setDarkMode = useCallback((enabled: boolean) => {
-    engineRef.current?.setDarkMode(enabled);
-    setDarkModeState(enabled);
-  }, []);
-
-  const [temperature, setTemperature] = useState(0); // 0–100, warmth only
-  const goToBookmark = useCallback(
-    (target: { page?: number | null; cfi?: string | null }) =>
-      engineRef.current?.goToLocation({
-        page: target.page ?? undefined,
-        cfi: target.cfi ?? undefined,
-      }),
-    [],
-  );
-  return {
-  attachContainer, location, loading, zoom, setZoom, nextPage, prevPage,
-  darkMode, setDarkMode, temperature, setTemperature, contentClickTick,
-  isPdf: book.format === 'pdf', isEpub: book.format === 'epub',
-  currentPage: location?.page ?? 1,
-  currentCfi: location?.cfi,
-  goToBookmark,
-};
+  return reactive({
+    location,
+    loading,
+    error,
+    zoom,
+    setZoom,
+    nextPage,
+    prevPage,
+    darkMode,
+    setDarkMode,
+    temperature,
+    setTemperature,
+    contentClickTick,
+    isPdf: book.format === 'pdf',
+    isEpub: book.format === 'epub',
+    currentPage: computed(() => location.value?.page ?? 1),
+    currentCfi: computed(() => location.value?.cfi),
+    goToBookmark,
+  });
 }
+
+export type ReaderViewModel = ReturnType<typeof useReaderViewModel>;

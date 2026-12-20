@@ -20,6 +20,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::book::add_book,
+            commands::book::download_catalog_book,
             commands::book::list_books,
             commands::book::get_book,
             commands::book::delete_book,

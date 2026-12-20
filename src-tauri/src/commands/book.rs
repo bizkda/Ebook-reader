@@ -3,8 +3,61 @@ use crate::db::DbState;
 use crate::models::book::{Book, NewBook};
 use rusqlite::params;
 use rusqlite::OptionalExtension;
-use tauri::State;
+use tauri::{Manager, State};
 use uuid::Uuid;
+
+/// Downloads a catalog EPUB straight into `<app_data>/books/<file_name>`.
+///
+/// Doing the download in Rust avoids sending large binary payloads back to the
+/// webview, which is unreliable when Tauri falls back from the custom IPC
+/// protocol to `postMessage`.
+#[tauri::command]
+pub async fn download_catalog_book(
+    app: tauri::AppHandle,
+    url: String,
+    file_name: String,
+) -> Result<String, String> {
+    let parsed = reqwest::Url::parse(&url).map_err(|e| format!("Invalid URL: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("Only https URLs are allowed".into());
+    }
+    let host = parsed.host_str().unwrap_or_default();
+    if host != "gutenberg.org" && !host.ends_with(".gutenberg.org") {
+        return Err(format!("Refusing to download from {host}"));
+    }
+    if file_name.is_empty()
+        || file_name.contains('/')
+        || file_name.contains('\\')
+        || file_name.contains("..")
+    {
+        return Err("Invalid file name".into());
+    }
+
+    let books_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Could not resolve app data dir: {e}"))?
+        .join("books");
+    std::fs::create_dir_all(&books_dir).map_err(|e| e.to_string())?;
+
+    let res = reqwest::get(parsed)
+        .await
+        .map_err(|e| format!("Download failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Download failed: {e}"))?;
+    let bytes = res
+        .bytes()
+        .await
+        .map_err(|e| format!("Download failed while reading body: {e}"))?;
+
+    if bytes.len() < 4 || &bytes[..2] != b"PK" {
+        return Err("Downloaded file is not a valid EPUB".into());
+    }
+
+    let dest = books_dir.join(&file_name);
+    std::fs::write(&dest, &bytes).map_err(|e| format!("Could not save book: {e}"))?;
+    Ok(dest.to_string_lossy().into_owned())
+}
 
 #[tauri::command]
 pub fn add_book(state: State<DbState>, new: NewBook) -> Result<Book, String> {

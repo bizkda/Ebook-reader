@@ -11,7 +11,7 @@ export async function pickBookFile(): Promise<string | null> {
   return typeof selected === 'string' ? selected : null;
 }
 
-export async function importBookFile(sourcePath: string): Promise<string> {
+export async function saveBookBytes(fileName: string, bytes: Uint8Array): Promise<string> {
   const dataDir = await appDataDir();
   const booksDir = await join(dataDir, 'books');
 
@@ -19,6 +19,12 @@ export async function importBookFile(sourcePath: string): Promise<string> {
     await mkdir(booksDir, { recursive: true });
   }
 
+  const destPath = await join(booksDir, fileName);
+  await writeFile(destPath, bytes);
+  return destPath;
+}
+
+export async function importBookFile(sourcePath: string): Promise<string> {
   // basename/extname resolve content:// URIs on Android via the platform's
   // content resolver, unlike manual string splitting.
   const name = await basename(sourcePath);
@@ -27,16 +33,12 @@ export async function importBookFile(sourcePath: string): Promise<string> {
     ? `${name}.${ext}`
     : name;
 
-  const destPath = await join(booksDir, fileName);
-
   // copyFile requires both sides to resolve to real filesystem paths; on
   // Android the picked file is a content:// URI (FilePath::Url), which
   // copyFile rejects with "URL is not a valid path". readFile *does*
   // support content:// sources, so read + write manually instead.
   const bytes = await readFile(sourcePath);
-  await writeFile(destPath, bytes);
-
-  return destPath;
+  return await saveBookBytes(fileName, bytes);
 }
 
 export async function readBookBytes(filePath: string): Promise<Uint8Array> {

@@ -1,5 +1,11 @@
 // src/viewmodels/useBookmarkViewModel.ts
-import { useEffect, useState, useCallback } from 'react';
+import {
+  ref,
+  reactive,
+  watch,
+  toValue,
+  type MaybeRefOrGetter,
+} from 'vue';
 import {
   Bookmark,
   getBookmarks,
@@ -9,57 +15,57 @@ import {
 
 type NewBookmark = Omit<Bookmark, 'id' | 'book_id' | 'created_at' | 'updated_at'>;
 
-export function useBookmarkViewModel(bookId: string | null) {
-  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [loadingBookmarks, setLoadingBookmarks] = useState(false);
+export function useBookmarkViewModel(bookId: MaybeRefOrGetter<string | null>) {
+  const bookmarks = ref<Bookmark[]>([]);
+  const loadingBookmarks = ref(false);
+  let requestId = 0;
 
-  useEffect(() => {
-    if (!bookId) {
-      setBookmarks([]);
-      return;
-    }
+  watch(
+    () => toValue(bookId),
+    (id) => {
+      const request = ++requestId;
+      if (!id) {
+        bookmarks.value = [];
+        loadingBookmarks.value = false;
+        return;
+      }
 
-    let cancelled = false;
-    setLoadingBookmarks(true);
+      loadingBookmarks.value = true;
 
-    getBookmarks(bookId)
-      .then((result) => {
-        if (!cancelled) setBookmarks(result);
-      })
-      .catch((err) => console.error('Failed to load bookmarks:' ,{ book_id: bookId }, err))
-      .finally(() => {
-        if (!cancelled) setLoadingBookmarks(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [bookId]);
-
-  const add = useCallback(
-    async (input: NewBookmark) => {
-      if (!bookId) return;
-      const created = await addBookmarkRecord({ book_id: bookId, ...input });
-      setBookmarks((prev) => [...prev, created]);
+      getBookmarks(id)
+        .then((result) => {
+          if (request === requestId) bookmarks.value = result;
+        })
+        .catch((err) =>
+          console.error('Failed to load bookmarks:', { book_id: id }, err),
+        )
+        .finally(() => {
+          if (request === requestId) loadingBookmarks.value = false;
+        });
     },
-    [bookId],
+    { immediate: true },
   );
 
-  const remove = useCallback(async (id: Bookmark['id']) => {
+  const add = async (input: NewBookmark) => {
+    const id = toValue(bookId);
+    if (!id) return;
+    const created = await addBookmarkRecord({ book_id: id, ...input });
+    bookmarks.value = [...bookmarks.value, created];
+  };
+
+  const remove = async (id: Bookmark['id']) => {
     await removeBookmark(id);
-    setBookmarks((prev) => prev.filter((b) => b.id !== id));
-  }, []);
+    bookmarks.value = bookmarks.value.filter((b) => b.id !== id);
+  };
 
-  const isBookmarked = useCallback(
-    (page: number) => bookmarks.some((b) => b.page === page),
-    [bookmarks],
-  );
+  const isBookmarked = (page: number) =>
+    bookmarks.value.some((b) => b.page === page);
 
-  return {
+  return reactive({
     bookmarks,
     loadingBookmarks,
     addBookmark: add,
     removeBookmark: remove,
     isBookmarked,
-  };
+  });
 }

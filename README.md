@@ -95,7 +95,7 @@ Review the draft (desktop installers + manually-added `.apk`), then publish it m
 
 ## Tech stack
 
-- **Frontend:** React + TypeScript
+- **Frontend:** Vue 3 + TypeScript
 - **Backend:** Rust (Tauri)
 - **Styling:** Tailwind CSS
 
