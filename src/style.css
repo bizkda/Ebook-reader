@@ -1,4 +1,15 @@
+@font-face {
+  font-family: 'Vesper Quill';
+  src: url('../assets/fonts/VesperQuill-Italic-v4.004.otf') format('opentype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+
 /* ── Design tokens ── */
+
+
 :root {
   --color-canvas: #fbf4ec;
   --color-surface-recessed: #f1eae3;
@@ -33,9 +44,8 @@
   --color-data-5: #ea86ff;
   --color-data-6: #f2b3ff;
 
-  --font-display: "Source Serif 4", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Newsreader", ui-sans-serif, system-ui, sans-serif;
-
+  --font-display: "Vesper Quill", Georgia, serif;
+  --font-body: ui-sans-serif, system-ui, sans-serif;
   --radius-sm: 8px;
   --radius-md: 16px;
   --radius-lg: 24px;

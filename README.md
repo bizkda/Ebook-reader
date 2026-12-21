@@ -7,20 +7,24 @@ A fast, native ebook reader you can launch with one click — built with Tauri.
 - Clean, native reading interface
 - Lightweight — built with Tauri (Rust backend + web frontend), not Electron
 - Import and read EPUB and PDF files
-- Library view with search by title/author
+- **Library tabs** — switch between *My books* and *Discover* (Project Gutenberg)
+- **My books** — search your shelf by title/author, track reading progress, and remove books
+- **Discover free books** — search Project Gutenberg by title, author, or subject; browse categories; filter by genre; sort by popularity, release date, title, or random; load more results as you browse
+- **Download and read from Gutenberg** — tap a cover to download the EPUB and open it straight in the reader
+- **Update notifications** — a bottom-right toast alerts you when a new version is available, with Update and dismiss buttons
 - Adjustable zoom and a warmth/brightness slider for comfortable reading
 - Light/dark mode toggle
 - Cross-platform: Linux, Windows, macOS, and Android
 
 ## Screenshots
 
-| Library (empty) | Library |
+| My books | Discover Gutenberg |
 | --- | --- |
-| ![Empty library state](docs/screenshots/Screenshot_2026-10-22-220651.png) | ![Library with a book](docs/screenshots/Screenshot_2026-10-22-220015.png) |
+| ![My books tab showing the library](docs/screenshots/library-my-books.png) | ![Discover tab with Gutenberg search, category filters, and sorting](docs/screenshots/library-discover.png) |
 
-| Reading view | Reading view (compact) |
+| Update notification | Reading view |
 | --- | --- |
-| ![Reading view with zoom and warmth controls](docs/screenshots/Screenshot_2026-09-19-224045.png) | ![Reading view on a narrower layout](docs/screenshots/Screenshot_2026-09-19-224118.png) |
+| ![Bottom-right update notification toast](docs/screenshots/update-notification.png) | ![Reading view with zoom and warmth controls](docs/screenshots/reading-view.png) |
 
 ## Installation
 
@@ -67,8 +71,10 @@ The built app and installers will be in `src-tauri/target/release/` (raw binary)
 ## Usage
 
 1. Launch Ebook Reader.
-2. Open a file or browse your library.
-3. Read, bookmark, and adjust display settings from the toolbar.
+2. In **My books**, search your library, import an EPUB/PDF, or open a book.
+3. Switch to **Discover** to search Project Gutenberg, filter by category, and sort results. Tap a cover to download the EPUB and start reading.
+4. Read, bookmark, and adjust zoom and warmth from the reader toolbar. Use the back button to return to your library.
+5. If a new version is available, an update toast appears in the bottom-right corner; choose **Update** or dismiss it.
 
 ## Configuration
 
