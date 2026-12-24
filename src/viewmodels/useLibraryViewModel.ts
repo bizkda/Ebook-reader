@@ -530,17 +530,7 @@ export function useLibraryViewModel() {
         if (!cancelled) loadingLibrary.value = false;
       });
 
-    listProgress()
-      .then((result) => {
-        if (cancelled) return;
-        const percentages: Record<string, number> = {};
-        for (const bookId in result) {
-          percentages[bookId] = result[bookId].percentage;
-        }
-        progressById.value = percentages;
-        console.log('[library] progress loaded:', Object.keys(percentages).length);
-      })
-      .catch((err) => console.error('Failed to load progress:', err));
+    void refreshProgress();
 
     checkForUpdate()
       .then((info) => {
@@ -622,9 +612,27 @@ export function useLibraryViewModel() {
     activeBook.value = book;
   };
 
+  const refreshProgress = async () => {
+    try {
+      const result = await listProgress();
+      const percentages: Record<string, number> = {};
+      for (const bookId in result) {
+        percentages[bookId] = result[bookId].percentage;
+      }
+      progressById.value = percentages;
+    } catch (err) {
+      console.error('Failed to refresh progress:', err);
+    }
+  };
+
   const closeBook = () => {
     console.log('[library] close book');
     activeBook.value = null;
+    // ReaderView flushes the final position while unmounting; wait a moment
+    // so the library picks up the freshly saved percentage.
+    setTimeout(() => {
+      if (!cancelled) void refreshProgress();
+    }, 250);
   };
 
   const visibleBooks = computed(() => {

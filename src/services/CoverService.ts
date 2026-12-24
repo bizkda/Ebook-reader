@@ -52,10 +52,22 @@ async function epubCover(book: Book): Promise<string | null> {
   const epub = ePub(buffer as ArrayBuffer);
   try {
     await epub.ready;
-    const url = await epub.coverUrl();
-    if (!url) return null; // no cover in this EPUB
 
-    const blob = await (await fetch(url)).blob();
+    // Read the cover bytes straight out of the archive. Going through
+    // coverUrl() + fetch(blob:...) is blocked by the app CSP on Android
+    // (default-src 'self' does not allow blob: connections), which left
+    // every downloaded EPUB without a cover.
+    const coverPath = await epub.loaded.cover;
+    let blob: Blob | null = null;
+    if (coverPath && epub.archive) {
+      blob = (await epub.archive.getBlob(coverPath)) || null;
+    }
+    if (!blob) {
+      const url = await epub.coverUrl();
+      if (!url) return null; // no cover in this EPUB
+      blob = await (await fetch(url)).blob();
+    }
+
     const bitmap = await createImageBitmap(blob);
 
     // Shrink big publisher covers (often 2000px+) down to thumbnail size

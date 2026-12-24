@@ -225,6 +225,7 @@ export class PdfEngine implements ReaderEngine {
 
   onLocationChange(cb: (loc: ReaderLocation) => void) {
     this.locationCb = cb;
+    if (this.doc) this.emitLocation();
   }
 
   private emitLocation() {

@@ -12,6 +12,54 @@ export function useReaderViewModel(
 ) {
   let engine: ReaderEngine | null = null;
   let runId = 0;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingLocation: ReaderLocation | null = null;
+
+  const writeProgress = (loc: ReaderLocation) => {
+    void updateProgress({
+      book_id: book.id,
+      current_page: loc.page,
+      current_cfi: loc.cfi ?? null,
+      percentage: loc.percentage,
+    }).catch((err) => console.error('Failed to save progress', err));
+  };
+
+  const scheduleSave = (loc: ReaderLocation) => {
+    pendingLocation = loc;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      const pending = pendingLocation;
+      pendingLocation = null;
+      if (pending) writeProgress(pending);
+    }, 400);
+  };
+
+  const saveNow = () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+    }
+    let loc: ReaderLocation | null = pendingLocation;
+    pendingLocation = null;
+    if (!loc) {
+      try {
+        loc = engine?.getCurrentLocation() ?? location.value;
+      } catch {
+        loc = location.value;
+      }
+    }
+    if (loc && (loc.cfi || loc.page || loc.percentage > 0)) {
+      writeProgress(loc);
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') saveNow();
+  };
+  const onPageHide = () => saveNow();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', onPageHide);
 
   const location = ref<ReaderLocation | null>(null);
   const loading = ref(true);
@@ -49,13 +97,9 @@ export function useReaderViewModel(
       }
 
       nextEngine.onLocationChange((loc) => {
+        if (id !== runId) return;
         location.value = loc;
-        updateProgress({
-          book_id: book.id,
-          current_page: loc.page,
-          current_cfi: loc.cfi ?? null,
-          percentage: loc.percentage,
-        }).catch((err) => console.error('Failed to save progress', err));
+        scheduleSave(loc);
       });
 
       loading.value = false;
@@ -85,6 +129,9 @@ export function useReaderViewModel(
   );
 
   onBeforeUnmount(() => {
+    saveNow();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('pagehide', onPageHide);
     runId += 1;
     void engine?.destroy();
     engine = null;

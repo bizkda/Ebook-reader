@@ -8,6 +8,22 @@ export class EpubEngine implements ReaderEngine {
   private rendition: Rendition | null = null;
   private locationCb: ((loc: ReaderLocation) => void) | null = null;
   private contentClickCb: (() => void) | null = null; // add this
+  private scrollTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollTargets: HTMLElement[] = [];
+  private onScroll = () => {
+    if (this.scrollTimer) clearTimeout(this.scrollTimer);
+    this.scrollTimer = setTimeout(() => {
+      this.scrollTimer = null;
+      this.emitCurrentLocation();
+    }, 120);
+  };
+
+  private emitCurrentLocation() {
+    if (!this.locationCb) return;
+    const loc = this.getCurrentLocation();
+    if (!loc.cfi && !loc.page) return;
+    this.locationCb(loc);
+  }
 
   async load(filePath: string, container: HTMLElement) {
     const bytes = await readFile(filePath);
@@ -32,6 +48,19 @@ export class EpubEngine implements ReaderEngine {
         percentage: location.start.percentage ?? 0,
       });
     });
+
+    // epubjs listens for scroll on its inner container, but in scrolled-doc
+    // mode that container has overflow: visible and the actual scrolling
+    // happens on our outer container. Listen to both so touch scrolling on
+    // Android still reports location changes.
+    const managerContainer = (this.rendition as any).manager?.container as
+      | HTMLElement
+      | undefined;
+    for (const el of [container, managerContainer]) {
+      if (!el || this.scrollTargets.includes(el)) continue;
+      el.addEventListener('scroll', this.onScroll, { passive: true });
+      this.scrollTargets.push(el);
+    }
 
     // forward clicks inside the content iframe to the outside world
     this.rendition.on('click', () => {
@@ -69,6 +98,7 @@ export class EpubEngine implements ReaderEngine {
 
   onLocationChange(cb: (loc: ReaderLocation) => void) {
     this.locationCb = cb;
+    this.emitCurrentLocation();
   }
   async setZoom(scale: number) {
   this.rendition?.themes.fontSize(`${Math.round(scale * 100)}%`);
@@ -82,6 +112,16 @@ export class EpubEngine implements ReaderEngine {
   }
 
   async destroy() {
+    if (this.scrollTimer) {
+      clearTimeout(this.scrollTimer);
+      this.scrollTimer = null;
+    }
+    for (const el of this.scrollTargets) {
+      el.removeEventListener('scroll', this.onScroll);
+    }
+    this.scrollTargets = [];
+    this.locationCb = null;
+    this.contentClickCb = null;
     this.rendition?.destroy();
     this.book?.destroy();
   }
