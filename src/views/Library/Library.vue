@@ -79,7 +79,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
           aria-controls="library-panel-shelf"
           @click="props.library.setTab('library')"
           @keydown="onTabKeydown"
-        \>
+        >
           My books
           <span class="library-tab-count">{{ props.library.books.length }}</span>
         </button>
@@ -94,7 +94,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
           aria-controls="library-panel-discover"
           @click="props.library.setTab('discover')"
           @keydown="onTabKeydown"
-        \>
+        >
           Discover
           <span class="library-tab-count">Gutenberg</span>
         </button>
@@ -106,7 +106,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
         role="tabpanel"
         aria-labelledby="library-tab-shelf"
         class="library-panel"
-      \>
+      >
         <!-- Search + import -->
         <section class="search-row" aria-label="Search and import">
           <div class="search-well">
@@ -126,7 +126,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
             :disabled="props.library.importing"
             aria-label="Import books"
             @click="props.library.importBook"
-          \>
+          >
             <Icon :size="22">
               <path d="M12 3v12m-4-4l4 4l4-4" />
               <path
@@ -178,7 +178,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
           <p
             v-if="term && props.library.visibleBooks.length === 0"
             class="library-message"
-          \>
+          >
             Nothing matches “{{ props.library.query }}”.
           </p>
           <template v-else>
@@ -198,7 +198,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
               class="import-row"
               :disabled="props.library.importing"
               @click="props.library.importBook"
-            \>
+            >
               <span class="book-cover book-cover--dashed" aria-hidden="true">
                 <Icon class="import-icon">
                   <path d="M5 12h14m-7-7v14" />
@@ -223,7 +223,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
         role="tabpanel"
         aria-labelledby="library-tab-discover"
         class="library-panel"
-      \>
+      >
         <section class="discover-section" aria-label="Discover free books">
           <div class="discover-heading">
             <h2>Free books from Project Gutenberg</h2>
@@ -233,7 +233,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
             <section
               class="discover-controls"
               aria-label="Search and filter Gutenberg books"
-            \>
+            >
               <div class="search-well discover-search">
                 <Icon class="search-icon">
                   <path d="m21 21l-4.34-4.34" />
@@ -252,7 +252,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                   class="search-clear"
                   aria-label="Clear search"
                   @click="props.library.clearDiscoverQuery"
-                \>
+                >
                   <CloseIcon />
                 </button>
               </div>
@@ -261,7 +261,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                   class="filter-chips"
                   role="group"
                   aria-label="Filter by category"
-                \>
+                >
                   <button
                     type="button"
                     class="filter-chip"
@@ -271,7 +271,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                     }"
                     :aria-pressed="props.library.discoverCategory === null"
                     @click="props.library.setDiscoverCategory(null)"
-                  \>
+                  >
                     All books
                   </button>
                   <button
@@ -287,7 +287,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                       props.library.discoverCategory === category.id
                     "
                     @click="props.library.setDiscoverCategory(category.id)"
-                  \>
+                  >
                     {{ category.label }}
                   </button>
                 </div>
@@ -297,7 +297,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                     :value="props.library.discoverSort"
                     aria-label="Sort Gutenberg books"
                     @change="onDiscoverSortChange"
-                  \>
+                  >
                     <option value="downloads">Most popular</option>
                     <option value="release_date">Newest</option>
                     <option value="title">Title A–Z</option>
@@ -314,7 +314,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                   type="button"
                   class="link-button"
                   @click="props.library.clearDiscoverFilters"
-                \>
+                >
                   Clear filters
                 </button>
               </div>
@@ -324,7 +324,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                 props.library.loadingFeed && props.library.feed.length === 0
               "
               class="library-message"
-            \>
+            >
               Loading books…
             </p>
             <div v-if="props.library.feed.length > 0" class="book-grid">
@@ -340,7 +340,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
             <div
               v-else-if="!props.library.loadingFeed && !props.library.feedFailed"
               class="discover-empty"
-            \>
+            >
               <h3 class="discover-empty-title">No books found</h3>
               <p class="discover-empty-text">
                 Try a different search term or category.
@@ -349,7 +349,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                 v-if="props.library.hasDiscoverFilters"
                 size="sm"
                 @click="props.library.clearDiscoverFilters"
-              \>
+              >
                 Clear filters
               </Button>
             </div>
@@ -367,7 +367,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
               v-if="props.library.discoverCanLoadMore"
               :disabled="props.library.loadingFeed"
               @click="props.library.loadMore"
-            \>
+            >
               {{ feedButtonLabel }}
             </Button>
           </template>
