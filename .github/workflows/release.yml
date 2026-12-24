@@ -110,6 +110,7 @@ jobs:
 
           chmod +x "$APPIMAGE"
           ./"$APPIMAGE" --appimage-extract
+          find squashfs-root -name 'libwayland-client.so*' -print -delete
           chmod -R a+rX squashfs-root
           chmod a+x squashfs-root/AppRun*
           ARCH=x86_64 "$TOOL" squashfs-root "$APPIMAGE"
