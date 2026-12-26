@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { CSSProperties } from 'vue';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { Book } from '../../services/BookService';
 import IconButton from '../../components/IconButton.vue';
@@ -9,7 +8,7 @@ import { CloseIcon } from '../../components/icons';
 const props = withDefaults(
   defineProps<{
     book: Book;
-    /** 0–1, or undefined if the book hasn't been opened yet */
+    /** 0–1, 0 if the book hasn't been opened yet */
     progress?: number;
     /** position in the list, used to stagger the entrance */
     index?: number;
@@ -22,37 +21,23 @@ const emit = defineEmits<{
   remove: [id: string];
 }>();
 
-const clamped = computed(() => Math.min(1, Math.max(0, props.progress)));
-const pct = computed(() => Math.round(clamped.value * 100));
+/** progress kept between 0 and 1 */
+const ratio = computed(() => Math.min(1, Math.max(0, props.progress)));
+const pct = computed(() => Math.round(ratio.value * 100));
 const pagesRead = computed(() =>
   props.book.total_pages
-    ? Math.round(clamped.value * props.book.total_pages)
+    ? Math.round(ratio.value * props.book.total_pages)
     : null,
 );
-const stagger = computed(
-  () =>
-    ({
-      '--stagger-delay': `${Math.min(props.index, 6) * 60}ms`,
-    }) as CSSProperties,
-);
-const progressStyle = computed(
-  () =>
-    ({
-      '--book-progress': `${pct.value}%`,
-    }) as CSSProperties,
-);
+const staggerDelay = computed(() => `${Math.min(props.index, 6) * 60}ms`);
 const coverSrc = computed(() =>
   props.book.cover_path ? convertFileSrc(props.book.cover_path) : null,
 );
 </script>
 
 <template>
-  <article class="book-card" :style="stagger">
-    <button
-      type="button"
-      class="book-card-main"
-      @click="emit('open', props.book)"
-    >
+  <article class="book-card" :style="{ '--stagger-delay': staggerDelay }">
+    <button type="button" class="book-card-main" @click="emit('open', book)">
       <img
         v-if="coverSrc"
         :src="coverSrc"
@@ -62,30 +47,33 @@ const coverSrc = computed(() =>
       />
       <span v-else aria-hidden="true" class="book-cover-fallback">
         <span class="book-cover-initial">
-          {{ props.book.title.charAt(0).toUpperCase() }}
+          {{ book.title.charAt(0).toUpperCase() }}
         </span>
       </span>
 
       <span class="book-card-info">
-        <span class="book-card-title">{{ props.book.title }}</span>
-        <span v-if="props.book.author" class="book-card-author">
-          {{ props.book.author }}
+        <span class="book-card-title">{{ book.title }}</span>
+        <span v-if="book.author" class="book-card-author">
+          {{ book.author }}
         </span>
 
         <span class="book-card-progress-row">
           <span
             role="progressbar"
-            :aria-label="`Progress for ${props.book.title}`"
+            :aria-label="`Progress for ${book.title}`"
             aria-valuemin="0"
             aria-valuemax="100"
             :aria-valuenow="pct"
             class="book-progress-track"
           >
-            <span class="book-progress-fill" :style="progressStyle" />
+            <span
+              class="book-progress-fill"
+              :style="{ '--book-progress': `${pct}%` }"
+            />
           </span>
           <span class="book-progress-pct">{{ pct }}%</span>
           <span v-if="pagesRead !== null" class="book-progress-pages">
-            {{ pagesRead }} / {{ props.book.total_pages }} pages
+            {{ pagesRead }} / {{ book.total_pages }} pages
           </span>
         </span>
       </span>
@@ -94,13 +82,14 @@ const coverSrc = computed(() =>
     <IconButton
       size="sm"
       class="book-remove-button"
-      :aria-label="`Remove ${props.book.title}`"
-      @click="emit('remove', props.book.id)"
+      :aria-label="`Remove ${book.title}`"
+      @click="emit('remove', book.id)"
     >
       <CloseIcon />
     </IconButton>
   </article>
 </template>
+
 
 <style>
 /* Shared book row/cover classes used by the import row and cards. */

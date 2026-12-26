@@ -28,6 +28,7 @@ export async function listProgress(): Promise<Record<string, ReadingProgress>> {
   for (const row of rows) {
     byBookId[row.book_id] = row;
   }
+  
   return byBookId;
 }
 

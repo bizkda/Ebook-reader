@@ -92,7 +92,12 @@ pub fn list_recently_read(
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
 }
+
 // add to src-tauri/src/commands/progress.rs
+
+
+
+
 #[tauri::command]
 pub fn list_all_progress(state: State<DbState>) -> Result<Vec<ReadingProgress>, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
@@ -119,3 +124,4 @@ pub fn list_all_progress(state: State<DbState>) -> Result<Vec<ReadingProgress>, 
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
 }
+

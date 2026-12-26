@@ -39,7 +39,15 @@ export class EpubEngine implements ReaderEngine {
       allowScriptedContent: true, // adds allow-scripts to the iframe sandbox
 
     });
-    await this.rendition.display();
+        await this.rendition.display();   // line 42, already there
+
+    // add this: no `await`, so the book opens immediately
+    const book = this.book;
+    const rendition = this.rendition;
+    book?.ready
+      .then(() => book.locations.generate(1600))
+      .then(() => rendition?.reportLocation())
+      .catch((err) => console.error('locations.generate failed:', err));
 
     this.rendition.on('relocated', (location: any) => {
       this.locationCb?.({
