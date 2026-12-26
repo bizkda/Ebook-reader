@@ -66,6 +66,7 @@ export function useReaderViewModel(
   const error = ref<string | null>(null);
   const contentClickTick = ref(0);
   const zoom = ref(0.8);
+  const fitMode = ref(false);
   const darkMode = ref(false);
   const temperature = ref(0);
 
@@ -73,6 +74,11 @@ export function useReaderViewModel(
     const nextEngine: ReaderEngine =
       book.format === 'pdf' ? new PdfEngine() : new EpubEngine();
     error.value = null;
+    fitMode.value = false;
+    nextEngine.onZoomChange?.((scale) => {
+      if (id !== runId) return;
+      zoom.value = scale;
+    });
 
     try {
       const saved = await getProgress(book.id);
@@ -85,6 +91,8 @@ export function useReaderViewModel(
       }
 
       engine = nextEngine;
+      zoom.value = nextEngine.getZoom?.() ?? zoom.value;
+      if (book.format === 'pdf') fitMode.value = true;
       nextEngine.onContentClick?.(() => {
         contentClickTick.value += 1;
       });
@@ -138,8 +146,15 @@ export function useReaderViewModel(
   });
 
   const setZoom = (scale: number) => {
+    fitMode.value = false;
     void engine?.setZoom(scale);
     zoom.value = scale;
+  };
+
+  const fitToWindow = () => {
+    if (!engine?.fitToWindow) return;
+    fitMode.value = true;
+    void engine.fitToWindow();
   };
 
   const nextPage = () => {
@@ -171,6 +186,8 @@ export function useReaderViewModel(
     error,
     zoom,
     setZoom,
+    fitMode,
+    fitToWindow,
     nextPage,
     prevPage,
     darkMode,

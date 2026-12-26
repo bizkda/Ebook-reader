@@ -10,6 +10,9 @@ export interface ReaderEngine {
   goToLocation(loc: Partial<ReaderLocation>): Promise<void>;
   getCurrentLocation(): ReaderLocation;
   onLocationChange(cb: (loc: ReaderLocation) => void): void;
+  onZoomChange?(cb: (scale: number) => void): void;
+  getZoom?(): number;
+  fitToWindow?(): Promise<void>;
   setZoom(scale: number): Promise<void>;
   setDarkMode(enabled: boolean): Promise<void>;
   onContentClick?(cb: () => void): void;

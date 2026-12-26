@@ -21,6 +21,11 @@ export class PdfEngine implements ReaderEngine {
   private currentPage = 1;
   private scale = 1.2;
   private locationCb: ((loc: ReaderLocation) => void) | null = null;
+  private zoomCb: ((scale: number) => void) | null = null;
+  private basePageSize: { width: number; height: number } | null = null;
+  private fitMode = true;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Text layer state
   private textLayers = new Map<number, pdfjsLib.TextLayer>();
@@ -39,7 +44,10 @@ export class PdfEngine implements ReaderEngine {
 
   async load(filePath: string, container: HTMLElement) {
     const bytes = await readFile(filePath);
-    this.doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+    this.doc = await pdfjsLib.getDocument({
+      data: bytes,
+      wasmUrl: '/pdfjs/wasm/',
+    }).promise;
     this.container = container;
     container.innerHTML = '';
     container.style.overflowY = 'auto';
@@ -47,8 +55,47 @@ export class PdfEngine implements ReaderEngine {
     document.removeEventListener('mouseup', this.onMouseUp);
     document.addEventListener('mouseup', this.onMouseUp);
 
+    // Measure the first page so we can open the PDF fitted to the window.
+    const firstPage = await this.doc.getPage(1);
+    const baseViewport = firstPage.getViewport({ scale: 1 });
+    this.basePageSize = { width: baseViewport.width, height: baseViewport.height };
+    this.fitMode = true;
+    this.scale = this.computeFitScale();
+    this.emitZoom();
+
     await this.buildPagePlaceholders();
     this.setupObserver();
+    this.setupResizeObserver();
+  }
+
+  private computeFitScale(): number {
+    if (!this.basePageSize || !this.container) return this.scale;
+    const width = this.container.clientWidth || window.innerWidth;
+    const height = this.container.clientHeight || window.innerHeight;
+    if (!width || !height) return this.scale;
+    const scale = Math.min(
+      width / this.basePageSize.width,
+      height / this.basePageSize.height,
+    );
+    return Math.max(0.1, scale);
+  }
+
+  private setupResizeObserver() {
+    this.resizeObserver?.disconnect();
+    if (!this.container || typeof ResizeObserver === 'undefined') return;
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.fitMode) return;
+      if (this.resizeTimer) clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => {
+        this.resizeTimer = null;
+        if (!this.fitMode) return;
+        const nextScale = this.computeFitScale();
+        if (Math.abs(nextScale - this.scale) > 0.001) {
+          void this.applyScale(nextScale);
+        }
+      }, 120);
+    });
+    this.resizeObserver.observe(this.container);
   }
 
   private async buildPagePlaceholders() {
@@ -59,6 +106,7 @@ export class PdfEngine implements ReaderEngine {
 
     for (let i = 1; i <= this.doc.numPages; i++) {
       const wrapper = document.createElement('div');
+      wrapper.className = 'pdf-page';
       wrapper.dataset.pageNum = String(i);
       wrapper.style.height = `${viewport.height}px`;
       wrapper.style.width = `${viewport.width}px`;
@@ -193,9 +241,10 @@ export class PdfEngine implements ReaderEngine {
     this.renderedPages.delete(pageNum);
   }
 
-  async setZoom(scale: number) {
+  private async applyScale(scale: number) {
     if (!this.doc || !this.container) return;
     this.scale = scale;
+    this.emitZoom();
 
     // Invalidate in-flight renders and cancel text layers before rebuilding
     this.pageTokens.clear();
@@ -209,6 +258,36 @@ export class PdfEngine implements ReaderEngine {
     await this.buildPagePlaceholders();
     this.setupObserver();
     await this.goToLocation({ page: this.currentPage });
+  }
+
+  async setZoom(scale: number) {
+    if (!this.doc || !this.container) return;
+    this.fitMode = false;
+    if (Math.abs(scale - this.scale) < 0.001) return;
+    await this.applyScale(scale);
+  }
+
+  async fitToWindow() {
+    if (!this.doc || !this.container) return;
+    this.fitMode = true;
+    const nextScale = this.computeFitScale();
+    if (Math.abs(nextScale - this.scale) < 0.001) {
+      this.emitZoom();
+      return;
+    }
+    await this.applyScale(nextScale);
+  }
+
+  getZoom(): number {
+    return this.scale;
+  }
+
+  onZoomChange(cb: (scale: number) => void) {
+    this.zoomCb = cb;
+  }
+
+  private emitZoom() {
+    this.zoomCb?.(this.scale);
   }
 
   async goToLocation(loc: Partial<ReaderLocation>) {
@@ -250,6 +329,13 @@ export class PdfEngine implements ReaderEngine {
 
   async destroy() {
     this.observer?.disconnect();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    if (this.resizeTimer) {
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = null;
+    }
+    this.zoomCb = null;
     document.removeEventListener('mouseup', this.onMouseUp);
 
     this.pageTokens.clear();

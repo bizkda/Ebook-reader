@@ -23,7 +23,10 @@ async function pdfCover(book: Book): Promise<string | null> {
   let loadingTask: ReturnType<typeof pdfjs.getDocument> | null = null;
   try {
     const data = await readFile(book.file_path);
-    loadingTask = pdfjs.getDocument({ data });
+    loadingTask = pdfjs.getDocument({
+      data,
+      wasmUrl: '/pdfjs/wasm/',
+    });
     const pdf = await loadingTask.promise;
     const page = await pdf.getPage(1);
 
