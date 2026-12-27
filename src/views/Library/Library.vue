@@ -1,18 +1,36 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type {
   useLibraryViewModel,
   DiscoverSort,
 } from '../../viewmodels/useLibraryViewModel';
+import type { Book } from '../../services/BookService';
 import Icon from '../../components/Icon.vue';
 import IconButton from '../../components/IconButton.vue';
 import Button from '../../components/Button.vue';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import { CloseIcon } from '../../components/icons';
 import BookCard from './BookCard.vue';
 import DiscoverCard from './DiscoverCard.vue';
 type LibraryViewModel = ReturnType<typeof useLibraryViewModel>;
 const props = defineProps<{ library: LibraryViewModel }>();
 const term = computed(() => props.library.query.trim());
+
+const pendingRemove = ref<Book | null>(null);
+
+function askRemoveBook(id: string) {
+  pendingRemove.value =
+    props.library.books.find((book) => book.id === id) ?? null;
+}
+function cancelRemove() {
+  pendingRemove.value = null;
+}
+async function confirmRemove() {
+  const book = pendingRemove.value;
+  if (!book) return;
+  pendingRemove.value = null;
+  await props.library.removeBook(book.id);
+}
 
 const emptyHint = computed(() => {
   if (props.library.importing) {
@@ -190,7 +208,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                 :progress="props.library.progressById[book.id]"
                 :index="i"
                 @open="props.library.openBook"
-                @remove="props.library.removeBook"
+                @remove="askRemoveBook"
               />
             </section>
             <!-- Import row -->
@@ -353,9 +371,6 @@ const container = (event.currentTarget as HTMLElement).parentElement;
                 Clear filters
               </Button>
             </div>
-            <p v-if="props.library.openError" class="library-message">
-              {{ props.library.openError }}
-            </p>
             <p v-if="props.library.feedFailed" class="library-message">
               {{
                 props.library.feed.length > 0
@@ -412,6 +427,21 @@ const container = (event.currentTarget as HTMLElement).parentElement;
         </div>
       </aside>
     </Transition>
+
+    <ConfirmDialog
+      :open="pendingRemove !== null"
+      title="Remove this book?"
+      :message="
+        pendingRemove
+          ? `Remove “${pendingRemove.title}” from your library? This only removes it from your shelf, not your files.`
+          : ''
+      "
+      confirm-label="Remove"
+      cancel-label="Keep book"
+      danger
+      @confirm="confirmRemove"
+      @cancel="cancelRemove"
+    />
   </main>
 </template>
 <style>

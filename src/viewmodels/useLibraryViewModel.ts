@@ -12,6 +12,7 @@ import {
   catalogBookFileName,
 } from '../services/BookService';
 import { generateCover } from '../services/CoverService';
+import { useToasts } from '../hooks/useToasts';
 import { fetch } from '@tauri-apps/plugin-http';
 
 export type Card = {
@@ -199,6 +200,7 @@ const writeFeedCache = (cards: Card[], next: string | null) => {
 };
 
 export function useLibraryViewModel() {
+  const { show: showToast, update: updateToast } = useToasts();
   const books = ref<Book[]>([]);
   const activeBook = ref<Book | null>(null);
   const loadingLibrary = ref(true);
@@ -213,7 +215,6 @@ export function useLibraryViewModel() {
   const loadingFeed = ref(false);
   const feedFailed = ref(false);
   const openingBookId = ref<number | null>(null);
-  const openError = ref<string | null>(null);
   const discoverQuery = ref('');
   const discoverCategory = ref<number | null>(null);
   const discoverSort = ref<DiscoverSort>('downloads');
@@ -466,7 +467,6 @@ export function useLibraryViewModel() {
   // Download a free catalog book, add it to the shelf, and open it.
   const openDiscoverBook = async (card: Card) => {
     if (openingBookId.value !== null) return;
-    openError.value = null;
 
     const fileName = catalogBookFileName(card.id);
     const existing = books.value.find(
@@ -478,6 +478,10 @@ export function useLibraryViewModel() {
     }
 
     openingBookId.value = card.id;
+    const toastId = showToast(`Downloading “${card.title}”…`, {
+      kind: 'info',
+      sticky: true,
+    });
     try {
       console.log('[catalog] downloading', { id: card.id, title: card.title });
       const book = await downloadAndAddBook({
@@ -489,11 +493,18 @@ export function useLibraryViewModel() {
       books.value = [...books.value, book];
       void addCover(book);
       activeBook.value = book;
+      updateToast(
+        toastId,
+        `Downloaded “${book.title}” and added it to your library.`,
+        { kind: 'success' },
+      );
       console.log('[catalog] ✓ opened', { id: book.id, title: book.title });
     } catch (err) {
       console.error('[catalog] ✗ failed to open book', card.id, err);
       const detail = err instanceof Error ? err.message : String(err);
-      openError.value = `Couldn't open “${card.title}”. ${detail}`;
+      updateToast(toastId, `Couldn't download “${card.title}”. ${detail}`, {
+        kind: 'error',
+      });
     } finally {
       openingBookId.value = null;
     }
@@ -581,12 +592,16 @@ export function useLibraryViewModel() {
         console.log('[import] ✓ added', { id: book.id, title: book.title });
         books.value = [...books.value, book]; // show the book immediately
         void addCover(book); // the cover appears when it's ready
+        showToast(`Added “${book.title}” to your library.`, { kind: 'success' });
       } else {
         console.log('[import] cancelled or no book returned');
       }
     } catch (err) {
       console.error('[import] ✗ failed', err);
-      throw err;
+      showToast(
+        "Couldn't import that book. Make sure it's a valid EPUB or PDF.",
+        { kind: 'error' },
+      );
     } finally {
       importing.value = false;
     }
@@ -594,13 +609,34 @@ export function useLibraryViewModel() {
 
   const remove = async (id: string) => {
     console.log('[library] removing book', id);
-    await removeBook(id);
-    books.value = books.value.filter((b) => b.id !== id);
+    const book = books.value.find((b) => b.id === id);
+    try {
+      await removeBook(id);
+      books.value = books.value.filter((b) => b.id !== id);
+      showToast(
+        `Removed ${book ? `“${book.title}”` : 'the book'} from your library.`,
+        { kind: 'success' },
+      );
+    } catch (err) {
+      console.error('[library] ✗ failed to remove book', id, err);
+      showToast("Couldn't remove that book. Please try again.", {
+        kind: 'error',
+      });
+    }
   };
 
   const installUpdate = async () => {
     console.log('[update] install', updateInfoRaw.value?.apkUrl);
-    if (updateInfoRaw.value?.apkUrl) await downloadUpdate(updateInfoRaw.value.apkUrl);
+    if (!updateInfoRaw.value?.apkUrl) return;
+    try {
+      await downloadUpdate(updateInfoRaw.value.apkUrl);
+      showToast('Opening the update download in your browser…', {
+        kind: 'info',
+      });
+    } catch (err) {
+      console.error('[update] ✗ failed to open download', err);
+      showToast("Couldn't open the update download.", { kind: 'error' });
+    }
   };
 
   const dismissUpdate = () => {
@@ -689,7 +725,6 @@ export function useLibraryViewModel() {
     setDiscoverSort,
     clearDiscoverFilters,
     openingBookId,
-    openError,
     openDiscoverBook,
   });
 }
