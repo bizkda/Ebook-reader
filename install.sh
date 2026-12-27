@@ -15,7 +15,7 @@ done
 
 echo "==> Building Ebook Reader (release mode)..."
 npm install
-npm run tauri build
+npm run tauri build -- --no-bundle
 
 BIN_SRC="src-tauri/target/release/ebook-reader"
 BIN_DEST="/usr/local/bin/ebook-reader"
