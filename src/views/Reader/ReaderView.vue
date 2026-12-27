@@ -104,9 +104,36 @@ const stop = () => {};
       class="reader-viewer"
       @click="toggleControls"
     >
-      <div v-if="vm.loading" class="reader-loading">Loading…</div>
-      <div v-else-if="vm.error" class="reader-loading">
-        Couldn't open this book: {{ vm.error }}
+      <Transition name="reader-loading-fade">
+        <div
+          v-if="vm.loading"
+          class="reader-loading"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="reader-loading-spinner" aria-hidden="true" />
+          <span class="reader-loading-title">
+            Opening “{{ props.book.title }}”…
+          </span>
+          <span class="reader-loading-hint">
+            Loading the book and finding your place.
+          </span>
+        </div>
+      </Transition>
+      <div
+        v-if="!vm.loading && vm.error"
+        class="reader-loading reader-loading--error"
+        role="alert"
+      >
+        <span class="reader-loading-title">Couldn't open this book</span>
+        <span class="reader-loading-hint">{{ vm.error }}</span>
+        <button
+          type="button"
+          class="reader-loading-back"
+          @click="emit('close')"
+        >
+          Back to library
+        </button>
       </div>
       <div ref="contentEl" class="reader-content" />
       <div class="reader-warmth-overlay" :style="warmthStyle" />
@@ -325,8 +352,78 @@ const stop = () => {};
   touch-action: pan-x pan-y;
 }
 .reader-loading {
-  padding: 16px;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px;
+  text-align: center;
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(
+    rgba(26, 26, 26, 0.045) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
   color: var(--color-fg-muted);
+}
+.reader-loading-spinner {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 9999px;
+  border: 3px solid rgba(26, 26, 26, 0.12);
+  border-top-color: var(--color-primary);
+  animation: reader-loading-spin 750ms linear infinite;
+}
+@keyframes reader-loading-spin {
+  to { transform: rotate(360deg); }
+}
+.reader-loading-title {
+  max-width: 420px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-fg);
+  overflow-wrap: anywhere;
+}
+.reader-loading-hint {
+  max-width: 360px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+.reader-loading-back {
+  margin-top: 10px;
+  border-radius: 9999px;
+  background: var(--color-surface-recessed);
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-fg);
+  transition:
+    opacity var(--gesso-duration-fast) ease,
+    transform var(--gesso-duration-fast) ease;
+}
+.reader-loading-back:hover { opacity: 0.88; }
+.reader-loading-back:active { transform: translateY(1px) scale(0.98); }
+.reader-loading-back:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
+}
+.reader-loading-fade-enter-active,
+.reader-loading-fade-leave-active {
+  transition: opacity 220ms ease;
+}
+.reader-loading-fade-enter-from,
+.reader-loading-fade-leave-to {
+  opacity: 0;
 }
 .reader-content {
   height: 100%;
@@ -349,6 +446,7 @@ const stop = () => {};
   left: 0;
   right: 0;
   top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
