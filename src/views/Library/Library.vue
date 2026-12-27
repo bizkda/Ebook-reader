@@ -923,9 +923,11 @@ gap: 16px;
 display: flex;
 align-items: center;
 gap: 16px;
-padding: 20px 0;
+padding: 30px 0;
 text-align: left;
+
 width: 100%;
+
 }
 .import-row .book-title { opacity: 0.8; }
 .import-icon { color: var(--color-fg-muted); }

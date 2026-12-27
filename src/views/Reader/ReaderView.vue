@@ -143,9 +143,6 @@ const stop = () => {};
               @input="onTemperatureInput"
             />
           </label>
-          <span class="pill reader-zoom-pill">
-            {{ Math.round(vm.zoom * 100) }}%
-          </span>
         </div>
 
         <IconButton
@@ -417,12 +414,13 @@ const stop = () => {};
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-fg-muted);
+  color: black;
 }
 .reader-page-label {
   font-family: var(--font-display);
   font-size: 17px;
   line-height: 22px;
+  letter-spacing: -0.01em;
 }
 @media (min-width: 768px) {
   .reader-page-label {
