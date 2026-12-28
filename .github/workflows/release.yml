@@ -75,6 +75,8 @@ jobs:
           chmod +x /tmp/appimagetool "$APPIMAGE"
           ./"$APPIMAGE" --appimage-extract > /dev/null
           find squashfs-root -name 'libwayland-client.so*' -print -delete
+          # Stop the AppImage forcing X11, which made it slow on Wayland
+          sed -i '/GDK_BACKEND=x11/d' squashfs-root/apprun-hooks/linuxdeploy-plugin-gtk.sh
           chmod -R a+rX squashfs-root
           ARCH=x86_64 /tmp/appimagetool squashfs-root "$APPIMAGE"
           rm -rf squashfs-root
@@ -101,6 +103,8 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
+          body: |
+            **Linux:** Use the `.deb` on Ubuntu, Debian or Mint. The AppImage works on other distros but may be slower. On Arch or CachyOS, building with `./install.sh` gives the best performance.
           files: |
             dist/**/*.deb
             dist/**/*.AppImage
