@@ -28,18 +28,21 @@ A fast, native ebook reader you can launch with one click — built with Tauri.
 
 ## Installation
 
-### Download (recommended)
+### Download
 
 Grab the latest release for your platform from the [Releases page](https://github.com/bizkda/Ebook-reader/releases).
 
-- **Linux:** `.deb` (Debian/Ubuntu) or `.rpm` (Fedora/RHEL/openSUSE). Arch/other distros — use the install script below.
+- **Linux:**
+  - **Ubuntu, Debian, Mint:** `.deb`
+  - **Arch, CachyOS:** use the [install script](#linux-install-script-arch-and-cachyos) (best performance)
+  - **Other distros:** `.AppImage` (may be slower)
 - **Windows:** `.msi` or `.exe` (NSIS installer)
-- **macOS:** `.dmg`
-- **Android:** `.apk` — built locally and attached manually to each release (not yet available via CI or an app store). Download the `.apk` from the Releases page and install it directly on your device. You'll need to allow installs from unknown sources / this browser in your Android settings the first time.
+- **macOS:** `.dmg` (universal: Apple Silicon and Intel)
+- **Android:** `.apk`, built locally and attached manually to each release (not yet available via CI or an app store). Download it and install it on your device. The first time, you'll need to allow installs from unknown sources in your Android settings.
 
-### Linux install script (Arch and other distros)
+### Linux install script (Arch and CachyOS)
 
-For distros without `.deb`/`.rpm` support (e.g. Arch, CachyOS), use the included install script — it builds from source and sets Ebook Reader up as a proper desktop app (binary in `/usr/local/bin`, icon, and app launcher entry):
+The script builds from source and installs Ebook Reader as a desktop app (binary in `/usr/local/bin`, icon, and app launcher entry). It needs the same [prerequisites](#build-from-source) as a manual build.
 
 ```bash
 git clone https://github.com/bizkda/Ebook-reader.git
@@ -47,15 +50,15 @@ cd Ebook-reader
 ./install.sh
 ```
 
-After that, launch Ebook Reader from your app menu/launcher (rofi, wofi, etc.) or by typing `ebook-reader` in a terminal.
+Then launch Ebook Reader from your app menu/launcher (rofi, wofi, etc.) or type `ebook-reader` in a terminal. To update, pull the latest changes and run the script again.
 
-### Build from source (manual)
+### Build from source
 
 Prerequisites:
 
 - Node.js (v18+)
 - Rust toolchain
-- Tauri prerequisites for your OS
+- [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS
 
 ```bash
 git clone https://github.com/bizkda/Ebook-reader.git
@@ -64,9 +67,9 @@ npm install
 npm run tauri build
 ```
 
-The built app and installers will be in `src-tauri/target/release/` (raw binary) and `src-tauri/target/release/bundle/` (platform installers — `.deb`/`.rpm` on Linux, `.msi`/`.exe` on Windows, `.dmg` on macOS).
+The raw binary is in `src-tauri/target/release/` and the installers are in `src-tauri/target/release/bundle/`.
 
-**Note:** cross-compiling isn't supported — building on Linux only produces Linux installers, building on Windows only produces Windows installers, and so on. Android builds are currently produced and signed locally (see [Releasing](#releasing-for-maintainers) below) rather than via CI.
+**Note:** each desktop platform's installers are built on that platform. Android builds are produced and signed locally (see [Releasing](#releasing-for-maintainers)).
 
 ## Usage
 
@@ -86,18 +89,18 @@ Ebook Reader stores its settings at:
 
 ## Releasing (for maintainers)
 
-Desktop releases (Linux, Windows, macOS) are built and published automatically via GitHub Actions. To cut a new release:
+Desktop releases (Linux, Windows, macOS) are built by GitHub Actions and attached to a draft release. To cut a new release:
 
 ```bash
 git tag v1.0.x
 git push origin v1.0.x
 ```
 
-This triggers `.github/workflows/release.yml`, which builds the desktop installers and attaches them to a draft GitHub Release.
+This triggers `.github/workflows/release.yml`.
 
-**Android is not currently built by CI** (the Android CI build fails at the Gradle signing/bundling step). Until that's resolved, the Android `.apk` is built and signed locally with `cargo tauri android build`, then uploaded manually as an extra asset on the same GitHub Release before publishing.
+**Android is not currently built by CI** (the build fails at the Gradle signing/bundling step). Until that's resolved, build and sign the `.apk` locally with `cargo tauri android build`, then upload it to the draft release.
 
-Review the draft (desktop installers + manually-added `.apk`), then publish it manually from the Releases tab.
+Review the draft (desktop installers and `.apk`), then publish it from the Releases tab.
 
 ## Tech stack
 
@@ -107,9 +110,14 @@ Review the draft (desktop installers + manually-added `.apk`), then publish it m
 
 ## Troubleshooting
 
-- **Android install blocked / "app not installed":** make sure you've enabled installs from unknown sources for the browser or file manager you used to download the `.apk`, and that no older version signed with a different key is already installed (uninstall it first if so).
-- **Linux build fails at `linuxdeploy` / AppImage step:** AppImage isn't currently part of this project's bundle targets — if you're building from a fork or an older config, remove `appimage` from `targets` in `src-tauri/tauri.conf.json`, or install `fuse2` (`sudo pacman -S fuse2` on Arch) if you do want AppImage output.
+- **Android install blocked / "app not installed":** allow installs from unknown sources for the browser or file manager you used, and uninstall any older version signed with a different key.
+- **Linux build fails at the `linuxdeploy` / AppImage step:** run `NO_STRIP=true APPIMAGE_EXTRACT_AND_RUN=1 npm run tauri build`.
+- **AppImage doesn't start:** install FUSE 2 (`sudo pacman -S fuse2` on Arch).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT License — see LICENSE for details.
+MIT License. See [LICENSE](LICENSE) for details.
