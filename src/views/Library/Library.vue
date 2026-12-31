@@ -412,7 +412,7 @@ const container = (event.currentTarget as HTMLElement).parentElement;
         <div class="update-toast-actions">
           <Button
             size="sm"
-            :disabled="!props.library.updateInfo.apkUrl"
+            :disabled="!props.library.canInstallUpdate"
             @click="props.library.installUpdate"
           >
             Update
