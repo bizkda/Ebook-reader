@@ -37,26 +37,44 @@ function signedAsset(predicate, label) {
   return { url: assetUrl(name), signature };
 }
 
-const linux = signedAsset(
+const linuxAppImage = signedAsset(
   (name) => name.endsWith('.AppImage'),
   'Linux AppImage',
 );
-const windows = signedAsset(
+const linuxDeb = signedAsset((name) => name.endsWith('.deb'), 'Linux deb');
+const linuxRpm = signedAsset((name) => name.endsWith('.rpm'), 'Linux RPM');
+const windowsNsis = signedAsset(
   (name) => /-setup\.exe$/i.test(name) || name.endsWith('.exe'),
   'Windows NSIS',
 );
+const windowsMsi = signedAsset((name) => name.endsWith('.msi'), 'Windows MSI');
 const macos = signedAsset(
   (name) => name.endsWith('.app.tar.gz'),
   'macOS app archive',
 );
 
+// The updater looks up `{os}-{arch}-{bundle}` first, then falls back to
+// `{os}-{arch}`. Providing explicit per-bundle entries lets .deb/.rpm/MSI
+// installs download the matching package type; the fallback stays AppImage
+// on Linux and NSIS on Windows.
 const platforms = {};
-if (linux) platforms['linux-x86_64'] = linux;
-if (windows) platforms['windows-x86_64'] = windows;
+if (linuxAppImage) {
+  platforms['linux-x86_64'] = linuxAppImage;
+  platforms['linux-x86_64-appimage'] = linuxAppImage;
+}
+if (linuxDeb) platforms['linux-x86_64-deb'] = linuxDeb;
+if (linuxRpm) platforms['linux-x86_64-rpm'] = linuxRpm;
+if (windowsNsis) {
+  platforms['windows-x86_64'] = windowsNsis;
+  platforms['windows-x86_64-nsis'] = windowsNsis;
+}
+if (windowsMsi) platforms['windows-x86_64-msi'] = windowsMsi;
 if (macos) {
   // The macOS build is universal, so both architectures use the same bundle.
   platforms['darwin-x86_64'] = macos;
   platforms['darwin-aarch64'] = macos;
+  platforms['darwin-x86_64-app'] = macos;
+  platforms['darwin-aarch64-app'] = macos;
 }
 
 if (Object.keys(platforms).length === 0) {

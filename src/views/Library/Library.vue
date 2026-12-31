@@ -407,12 +407,15 @@ const container = (event.currentTarget as HTMLElement).parentElement;
             <strong>{{ props.library.updateInfo.latestVersion }}</strong>
             is available (you have
             {{ props.library.updateInfo.currentVersion }}).
+            <template v-if="props.library.updateInfo.manualUpdateHint">
+              {{ props.library.updateInfo.manualUpdateHint }}
+            </template>
           </span>
         </div>
         <div class="update-toast-actions">
           <Button
+            v-if="props.library.canInstallUpdate"
             size="sm"
-            :disabled="!props.library.canInstallUpdate"
             @click="props.library.installUpdate"
           >
             Update

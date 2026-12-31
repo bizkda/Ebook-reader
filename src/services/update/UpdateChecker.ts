@@ -3,6 +3,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { getVersion } from '@tauri-apps/api/app';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { invoke } from '@tauri-apps/api/core';
 
 // TODO: fill in your repo details
 const REPO_OWNER = 'bizkda';
@@ -10,6 +11,16 @@ const REPO_NAME = 'Ebook-reader';
 const RELEASES_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
 
 const isAndroid = /Android/i.test(navigator.userAgent);
+const isLinux = /Linux/i.test(navigator.userAgent) && !isAndroid;
+
+// Channels reported by the Rust `get_install_channel` command. A "source"
+// build (install.sh / --no-bundle) has no installer package the updater can
+// replace, so it gets manual update instructions instead of an Update button.
+const CHANNEL_HINTS: Record<string, string> = {
+  source: isLinux
+    ? 'To update, pull the latest changes and re-run ./install.sh.'
+    : 'To update, download the latest release or rebuild from source.',
+};
 
 // The desktop updater keeps a resource handle on the Rust side until the
 // update is installed (or closed), so remember the update found during the
@@ -24,6 +35,8 @@ export interface UpdateInfo {
   apkUrl?: string;
   /** Whether this build can install the update from inside the app. */
   canInstall: boolean;
+  /** Shown instead of the Update button when the update must be applied manually. */
+  manualUpdateHint?: string;
 }
 
 export interface UpdateProgress {
@@ -91,6 +104,9 @@ async function checkAndroidUpdate(): Promise<UpdateInfo> {
 
 async function checkDesktopUpdate(): Promise<UpdateInfo> {
   const currentVersion = await getVersion();
+  const channel = await invoke<string>('get_install_channel');
+  const manualUpdateHint = CHANNEL_HINTS[channel];
+  const canInstall = !manualUpdateHint;
 
   // Close any update handle left over from a previous check.
   if (pendingDesktopUpdate) {
@@ -104,18 +120,25 @@ async function checkDesktopUpdate(): Promise<UpdateInfo> {
       available: false,
       currentVersion,
       latestVersion: currentVersion,
-      canInstall: true,
+      canInstall,
+      manualUpdateHint,
     };
   }
 
-  pendingDesktopUpdate = update;
+  if (canInstall) {
+    pendingDesktopUpdate = update;
+  } else {
+    // Nothing will be installed from this handle; release the Rust resource.
+    await update.close().catch(() => {});
+  }
 
   return {
     available: true,
     currentVersion,
     latestVersion: update.version,
     releaseNotes: update.body ?? undefined,
-    canInstall: true,
+    canInstall,
+    manualUpdateHint,
   };
 }
 
