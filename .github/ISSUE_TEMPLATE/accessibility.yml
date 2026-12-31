@@ -1,0 +1,18 @@
+name: Accessibility barrier
+description: Something is hard or impossible to use
+title: "[Accessibility]: "
+labels: ["accessibility"]
+body:
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What were you trying to do, and what got in the way?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Platform, app version and assistive technology
+      placeholder: "Windows 11, 1.2.2, NVDA"
+    validations:
+      required: true
