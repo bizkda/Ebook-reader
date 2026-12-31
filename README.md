@@ -50,7 +50,7 @@ cd Ebook-reader
 ./install.sh
 ```
 
-Then launch Ebook Reader from your app menu/launcher (rofi, wofi, etc.) or type `ebook-reader` in a terminal. To update, pull the latest changes and run the script again.
+Then launch Ebook Reader from your app menu/launcher (rofi, wofi, etc.) or type `ebook-reader` in a terminal. To update, pull the latest changes and run the script again (in-app updates are not available for source installs; the update toast shows this instruction instead).
 
 ### Build from source
 
@@ -105,7 +105,7 @@ This triggers `.github/workflows/release.yml`, which builds the desktop installe
 
 Keep the private key backed up: losing it means future releases cannot be delivered as updates to installed apps. In-app updates are verified against the public key and use the `latest.json` manifest from the latest published GitHub Release.
 
-**Platform notes:** Windows, macOS, and Linux AppImage builds update in-app. `.deb`/`.rpm` and `./install.sh` (source) installs on Linux cannot be replaced by the updater, so those users should install the new package or re-run the script. The updater only activates on a published (non-draft, non-prerelease) release whose tag is newer than the installed version.
+**Platform notes:** Windows (`.msi`/`.exe`), macOS (`.dmg`) and Linux (`.deb`/`.rpm`/AppImage) installs update in-app. On `.deb`/`.rpm` Linux installs the updater asks for your password (via `pkexec` or `sudo`) to run the system package manager. `./install.sh` (source) installs cannot be replaced in-app; their update toast shows instructions instead of an Update button — pull the latest changes and re-run `./install.sh`. The updater only activates on a published (non-draft, non-prerelease) release whose tag is newer than the installed version.
 
 **Android is not currently built by CI** (the build fails at the Gradle signing/bundling step). Until that's resolved, build and sign the `.apk` locally with `cargo tauri android build`, then upload it to the draft release.
 

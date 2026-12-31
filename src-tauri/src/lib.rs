@@ -44,6 +44,7 @@ pub fn run() {
             commands::progress::get_progress,
             commands::progress::list_recently_read,
             commands::progress::list_all_progress,
+            commands::update::get_install_channel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
