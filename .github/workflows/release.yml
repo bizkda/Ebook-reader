@@ -4,13 +4,45 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch: # manual run: builds everything, publishes nothing
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-22.04
+            args: ""
+            rust_targets: ""
+            files: |
+              src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/rpm/*.rpm
+              src-tauri/target/release/bundle/appimage/*.AppImage
+              src-tauri/target/release/bundle/appimage/*.sig
+          - name: windows
+            os: windows-latest
+            args: ""
+            rust_targets: ""
+            files: |
+              src-tauri/target/release/bundle/msi/*.msi
+              src-tauri/target/release/bundle/nsis/*.exe
+              src-tauri/target/release/bundle/nsis/*.sig
+          - name: macos
+            os: macos-latest
+            args: "--target universal-apple-darwin"
+            rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin"
+            files: |
+              src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+              src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+              src-tauri/target/universal-apple-darwin/release/bundle/macos/*.sig
+
     steps:
       - uses: actions/checkout@v4
 
@@ -19,107 +51,80 @@ jobs:
           node-version: 20
 
       - uses: dtolnay/rust-toolchain@stable
-
-      - run: npm install
-
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2.0.0"
-
-      - run: cargo tauri build
-
-      - uses: softprops/action-gh-release@v2
         with:
-          files: src-tauri/target/release/bundle/msi/*.msi
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          targets: ${{ matrix.rust_targets }}
 
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - run: npm install
-
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2.0.0"
-
-      - run: cargo tauri build --target universal-apple-darwin
-
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  build-linux:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install system dependencies
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
       - run: npm install
 
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2.0.0"
-
-      - name: Build
-        run: cargo tauri build
+      - name: Build app
+        run: npm run tauri build -- ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json
         env:
           NO_STRIP: "true"
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
-      - name: Debug bundle output
-        run: |
-          find . -path ./node_modules -prune -o -type d -name bundle -print
-          find . -path ./node_modules -prune -o \( -name "*.AppImage" -o -name "*.deb" \) -print
-          ls -la ~/.cache/tauri || true
-
-      - name: Fix AppImage permissions
+      - name: Remove bundled Wayland library from AppImage
+        if: runner.os == 'Linux'
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          APPIMAGE_PATH=$(find . -path ./node_modules -prune -o -name "*.AppImage" -print | head -n 1)
-          test -n "$APPIMAGE_PATH" || { echo "No AppImage found"; exit 1; }
-          cd "$(dirname "$APPIMAGE_PATH")"
-          APPIMAGE=$(basename "$APPIMAGE_PATH")
-
-          TOOL=~/.cache/tauri/appimagetool-x86_64.AppImage
-          if [ ! -x "$TOOL" ]; then
-            mkdir -p ~/.cache/tauri
-            wget -q -O "$TOOL" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-            chmod +x "$TOOL"
-          fi
-
-          chmod +x "$APPIMAGE"
-          ./"$APPIMAGE" --appimage-extract
+          set -euo pipefail
+          cd src-tauri/target/release/bundle/appimage
+          APPIMAGE=$(ls *.AppImage)
+          wget -q -O /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool "$APPIMAGE"
+          ./"$APPIMAGE" --appimage-extract > /dev/null
           find squashfs-root -name 'libwayland-client.so*' -print -delete
+          # Stop the AppImage forcing X11, which made it slow on Wayland
+          sed -i '/GDK_BACKEND=x11/d' squashfs-root/apprun-hooks/linuxdeploy-plugin-gtk.sh
           chmod -R a+rX squashfs-root
-          chmod a+x squashfs-root/AppRun*
-          ARCH=x86_64 "$TOOL" squashfs-root "$APPIMAGE"
+          ARCH=x86_64 /tmp/appimagetool squashfs-root "$APPIMAGE"
           rm -rf squashfs-root
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate updater manifest
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: node .github/generate-latest-json.mjs dist
 
       - uses: softprops/action-gh-release@v2
         with:
+          draft: true
+          body: |
+            **Linux:** Use the `.deb` on Ubuntu, Debian or Mint. The AppImage works on other distros and supports in-app updates. On Arch or CachyOS, building with `./install.sh` gives the best performance.
           files: |
-            **/release/bundle/deb/*.deb
-            **/release/bundle/appimage/*.AppImage
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            dist/**/*.deb
+            dist/**/*.rpm
+            dist/**/*.AppImage
+            dist/**/*.msi
+            dist/**/*.exe
+            dist/**/*.dmg
+            dist/latest.json
+          fail_on_unmatched_files: false

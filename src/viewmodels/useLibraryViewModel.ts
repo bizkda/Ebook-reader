@@ -1,7 +1,12 @@
 // src/viewmodels/useLibraryViewModel.ts
 import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue';
 import { listProgress } from '../services/ProgressService';
-import { checkForUpdate, downloadUpdate, UpdateInfo } from '../services/update/UpdateChecker';
+import {
+  checkForUpdate,
+  installUpdate as installUpdatePackage,
+  UpdateInfo,
+  UpdateProgress,
+} from '../services/update/UpdateChecker';
 import {
   Book,
   getAllBooks,
@@ -626,16 +631,47 @@ export function useLibraryViewModel() {
   };
 
   const installUpdate = async () => {
-    console.log('[update] install', updateInfoRaw.value?.apkUrl);
-    if (!updateInfoRaw.value?.apkUrl) return;
+    const info = updateInfoRaw.value;
+    console.log('[update] install', info?.latestVersion);
+    if (!info) return;
+
+    if (info.apkUrl) {
+      try {
+        await installUpdatePackage(info);
+        showToast('Opening the update download in your browser…', {
+          kind: 'info',
+        });
+      } catch (err) {
+        console.error('[update] ✗ failed to open download', err);
+        showToast("Couldn't open the update download.", { kind: 'error' });
+      }
+      return;
+    }
+
+    if (!info.canInstall) return;
+
+    const formatProgress = (p: UpdateProgress) => {
+      if (p.total) {
+        return `${Math.round((p.downloaded / p.total) * 100)}%`;
+      }
+      return `${(p.downloaded / 1024 / 1024).toFixed(1)} MB`;
+    };
+
+    const toastId = showToast('Downloading update…', {
+      kind: 'info',
+      sticky: true,
+    });
     try {
-      await downloadUpdate(updateInfoRaw.value.apkUrl);
-      showToast('Opening the update download in your browser…', {
-        kind: 'info',
+      await installUpdatePackage(info, (progress) => {
+        updateToast(toastId, `Downloading update… ${formatProgress(progress)}`, {
+          kind: 'info',
+          sticky: true,
+        });
       });
+      updateToast(toastId, 'Update installed. Restarting…', { kind: 'success' });
     } catch (err) {
-      console.error('[update] ✗ failed to open download', err);
-      showToast("Couldn't open the update download.", { kind: 'error' });
+      console.error('[update] ✗ failed to install update', err);
+      updateToast(toastId, "Couldn't install the update.", { kind: 'error' });
     }
   };
 
@@ -685,6 +721,10 @@ export function useLibraryViewModel() {
     updateDismissed.value ? null : updateInfoRaw.value,
   );
 
+  const canInstallUpdate = computed(
+    () => !!updateInfo.value?.canInstall,
+  );
+
   return reactive({
     books,
     visibleBooks,
@@ -699,6 +739,7 @@ export function useLibraryViewModel() {
     setTab,
     progressById,
     updateInfo,
+    canInstallUpdate,
     importBook,
     removeBook: remove,
     installUpdate,

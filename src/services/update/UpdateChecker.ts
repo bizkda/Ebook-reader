@@ -1,12 +1,20 @@
-
 import { fetch } from '@tauri-apps/plugin-http';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { getVersion } from '@tauri-apps/api/app';
+import { check, type Update } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 
 // TODO: fill in your repo details
 const REPO_OWNER = 'bizkda';
 const REPO_NAME = 'Ebook-reader';
 const RELEASES_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
+
+const isAndroid = /Android/i.test(navigator.userAgent);
+
+// The desktop updater keeps a resource handle on the Rust side until the
+// update is installed (or closed), so remember the update found during the
+// check and reuse it when the user clicks "Update".
+let pendingDesktopUpdate: Update | null = null;
 
 export interface UpdateInfo {
   available: boolean;
@@ -14,6 +22,13 @@ export interface UpdateInfo {
   latestVersion: string;
   releaseNotes?: string;
   apkUrl?: string;
+  /** Whether this build can install the update from inside the app. */
+  canInstall: boolean;
+}
+
+export interface UpdateProgress {
+  downloaded: number;
+  total?: number;
 }
 
 interface GitHubAsset {
@@ -46,11 +61,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/**
- * Fetches the latest GitHub release and compares it against the app's
- * currently installed version (from tauri.conf.json / Cargo.toml).
- */
-export async function checkForUpdate(): Promise<UpdateInfo> {
+async function checkAndroidUpdate(): Promise<UpdateInfo> {
   const currentVersion = await getVersion();
 
   const response = await fetch(RELEASES_API, {
@@ -64,8 +75,9 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 
   const release: GitHubRelease = await response.json();
   const latestVersion = release.tag_name;
-
-  const apkAsset = release.assets.find((a) => a.name.toLowerCase().endsWith('.apk'));
+  const apkAsset = release.assets.find((a) =>
+    a.name.toLowerCase().endsWith('.apk'),
+  );
 
   return {
     available: compareVersions(latestVersion, currentVersion) > 0,
@@ -73,13 +85,92 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     latestVersion,
     releaseNotes: release.body,
     apkUrl: apkAsset?.browser_download_url,
+    canInstall: !!apkAsset,
+  };
+}
+
+async function checkDesktopUpdate(): Promise<UpdateInfo> {
+  const currentVersion = await getVersion();
+
+  // Close any update handle left over from a previous check.
+  if (pendingDesktopUpdate) {
+    await pendingDesktopUpdate.close().catch(() => {});
+    pendingDesktopUpdate = null;
+  }
+
+  const update = await check();
+  if (!update) {
+    return {
+      available: false,
+      currentVersion,
+      latestVersion: currentVersion,
+      canInstall: true,
+    };
+  }
+
+  pendingDesktopUpdate = update;
+
+  return {
+    available: true,
+    currentVersion,
+    latestVersion: update.version,
+    releaseNotes: update.body ?? undefined,
+    canInstall: true,
   };
 }
 
 /**
- * Opens the APK download URL in the system browser. Android will download
- * the file, then hand it to the package installer (the user needs to have
- * allowed "install unknown apps" for the browser once).
+ * Checks for a newer release. On desktop this uses the Tauri updater plugin
+ * (against the signed latest.json manifest). On Android it falls back to the
+ * GitHub API and looks for an APK asset.
+ */
+export async function checkForUpdate(): Promise<UpdateInfo> {
+  return isAndroid ? checkAndroidUpdate() : checkDesktopUpdate();
+}
+
+/**
+ * Downloads and installs a desktop update, then relaunches the app.
+ * On Android, opens the APK download URL in the system browser.
+ */
+export async function installUpdate(
+  info: UpdateInfo,
+  onProgress?: (progress: UpdateProgress) => void,
+): Promise<void> {
+  if (isAndroid) {
+    if (!info.apkUrl) throw new Error('No APK asset in the latest release');
+    await openUrl(info.apkUrl);
+    return;
+  }
+
+  const update = pendingDesktopUpdate;
+  if (!update) throw new Error('No update available to install');
+
+  let downloaded = 0;
+  let total: number | undefined;
+
+  await update.downloadAndInstall((event) => {
+    switch (event.event) {
+      case 'Started':
+        total = event.data.contentLength;
+        onProgress?.({ downloaded, total });
+        break;
+      case 'Progress':
+        downloaded += event.data.chunkLength;
+        onProgress?.({ downloaded, total });
+        break;
+      case 'Finished':
+        onProgress?.({ downloaded: total ?? downloaded, total });
+        break;
+    }
+  });
+
+  pendingDesktopUpdate = null;
+  await relaunch();
+}
+
+/**
+ * Legacy helper kept for callers that only need the Android APK flow:
+ * opens the APK download URL in the system browser.
  */
 export async function downloadUpdate(apkUrl: string): Promise<void> {
   await openUrl(apkUrl);

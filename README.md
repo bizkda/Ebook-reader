@@ -11,7 +11,7 @@ A fast, native ebook reader you can launch with one click — built with Tauri.
 - **My books** — search your shelf by title/author, track reading progress, and remove books
 - **Discover free books** — search Project Gutenberg by title, author, or subject; browse categories; filter by genre; sort by popularity, release date, title, or random; load more results as you browse
 - **Download and read from Gutenberg** — tap a cover to download the EPUB and open it straight in the reader
-- **Update notifications** — a bottom-right toast alerts you when a new version is available, with Update and dismiss buttons
+- **Update notifications** — a bottom-right toast alerts you when a new version is available, with Update and dismiss buttons. On desktop, **Update** downloads, verifies and installs the new version in-app and relaunches; on Android it opens the APK download in your browser
 - Adjustable zoom and a warmth/brightness slider for comfortable reading
 - Light/dark mode toggle
 - Cross-platform: Linux, Windows, macOS, and Android
@@ -93,7 +93,16 @@ git tag v1.0.x
 git push origin v1.0.x
 ```
 
-This triggers `.github/workflows/release.yml`, which builds the desktop installers and attaches them to a draft GitHub Release.
+This triggers `.github/workflows/release.yml`, which builds the desktop installers and updater bundles (signed with the Tauri updater key), generates `latest.json`, and attaches everything to a draft GitHub Release.
+
+**Updater signing secrets:** the CI build needs two repository secrets (Settings → Secrets and variables → Actions):
+
+- `TAURI_SIGNING_PRIVATE_KEY` — the full contents of the private key generated with `npm run tauri signer generate -- -w ~/.tauri/ebook-reader.key` (the corresponding public key is already in `src-tauri/tauri.conf.json`).
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — the key's password, or an empty value if it has none.
+
+Keep the private key backed up: losing it means future releases cannot be delivered as updates to installed apps. In-app updates are verified against the public key and use the `latest.json` manifest from the latest published GitHub Release.
+
+**Platform notes:** Windows, macOS, and Linux AppImage builds update in-app. `.deb`/`.rpm` and `./install.sh` (source) installs on Linux cannot be replaced by the updater, so those users should install the new package or re-run the script. The updater only activates on a published (non-draft, non-prerelease) release whose tag is newer than the installed version.
 
 **Android is not currently built by CI** (the Android CI build fails at the Gradle signing/bundling step). Until that's resolved, the Android `.apk` is built and signed locally with `cargo tauri android build`, then uploaded manually as an extra asset on the same GitHub Release before publishing.
 
